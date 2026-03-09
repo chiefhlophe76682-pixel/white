@@ -1,0 +1,1604 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BravoDrive</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'DM Sans', sans-serif; }
+    .map-container {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .map-container::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .map-container::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 40%, rgba(0, 212, 170, 0.1) 0%, transparent 50%),
+                  radial-gradient(circle at 70% 60%, rgba(99, 102, 241, 0.1) 0%, transparent 50%);
+    }
+    .road {
+      position: absolute;
+      background: rgba(255,255,255,0.08);
+      border-radius: 4px;
+    }
+    .road-h { height: 8px; width: 100%; }
+    .road-v { width: 8px; height: 100%; }
+    .pulse-ring {
+      animation: pulse-ring 2s ease-out infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+    .slide-up {
+      animation: slideUp 0.3s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .fade-in {
+      animation: fadeIn 0.3s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .status-badge {
+      animation: statusPulse 2s ease-in-out infinite;
+    }
+    @keyframes statusPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0, 212, 170, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(0, 212, 170, 0); }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-slate-950 text-white overflow-auto">
+  <div id="app" class="h-full flex flex-col"><!-- Admin Code Entry -->
+   <div id="admin-code-screen" class="h-full flex flex-col hidden">
+    <div class="map-container flex-1 flex items-center justify-center relative">
+     <div class="road road-h" style="top: 30%;"></div>
+     <div class="road road-h" style="top: 60%;"></div>
+     <div class="road road-v" style="left: 25%;"></div>
+     <div class="road road-v" style="left: 75%;"></div>
+     <div class="relative z-10 text-center px-6">
+      <div class="w-20 h-20 bg-gradient-to-br from-red-400 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg"><i data-lucide="shield" class="w-10 h-10 text-white"></i>
+      </div>
+      <h1 class="text-4xl font-bold mb-3">Admin Access</h1>
+      <p class="text-slate-400 text-lg">Enter admin code to continue</p>
+     </div>
+    </div>
+    <div class="bg-slate-900 rounded-t-3xl p-6 slide-up">
+     <form onsubmit="handleAdminCode(event)" class="space-y-4">
+      <div><label class="block text-sm text-slate-400 mb-2">Admin Code</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="key" class="w-5 h-5 text-slate-500"></i> <input type="password" id="admin-code-input" placeholder="Enter code" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+      </div><button type="submit" class="w-full py-4 bg-gradient-to-r from-red-500 to-orange-500 rounded-xl font-semibold text-white shadow-lg"> Access Admin Panel </button>
+     </form>
+     <p id="admin-error" class="text-red-400 text-sm text-center mt-4 hidden"></p>
+    </div>
+   </div><!-- Admin Dashboard -->
+   <div id="admin-screen" class="h-full flex flex-col hidden">
+    <div class="bg-slate-900 px-4 py-4 flex items-center justify-between border-b border-slate-800">
+     <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-gradient-to-br from-red-400 to-orange-500 rounded-full flex items-center justify-center"><i data-lucide="shield" class="w-5 h-5"></i>
+      </div>
+      <div>
+       <p class="text-sm text-slate-400">Admin Panel</p>
+       <p class="font-semibold">Driver Verification</p>
+      </div>
+     </div><button onclick="logoutAdmin()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="log-out" class="w-5 h-5 text-slate-400"></i> </button>
+    </div>
+    <div class="flex-1 overflow-auto p-4 space-y-4">
+     <div class="bg-slate-900 rounded-xl p-4 border border-slate-800">
+      <div class="flex items-center gap-2 mb-4"><i data-lucide="alert-circle" class="w-5 h-5 text-yellow-400"></i>
+       <p class="text-yellow-400 font-medium">Pending Verifications</p>
+      </div>
+      <p id="pending-count" class="text-3xl font-bold text-emerald-400">0</p>
+     </div>
+     <div id="verification-list" class="space-y-3">
+      <div class="text-center py-12 text-slate-400"><i data-lucide="inbox" class="w-12 h-12 mx-auto mb-4 opacity-50"></i>
+       <p>No pending verifications</p>
+      </div>
+     </div>
+    </div><button onclick="logoutAdmin()" class="m-4 w-full py-3 bg-red-500/20 text-red-400 rounded-xl font-semibold hover:bg-red-500/30 transition-all"> Logout Admin </button>
+   </div><!-- Auth Screen -->
+   <div id="auth-screen" class="h-full flex flex-col"><!-- Hero Section -->
+    <div class="map-container flex-1 flex items-center justify-center relative min-h-[300px]">
+     <div class="road road-h" style="top: 30%;"></div>
+     <div class="road road-h" style="top: 60%;"></div>
+     <div class="road road-v" style="left: 25%;"></div>
+     <div class="road road-v" style="left: 75%;"></div>
+     <div class="relative z-10 text-center px-6">
+      <div class="w-20 h-20 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-emerald-500/30"><i data-lucide="car" class="w-10 h-10 text-white"></i>
+      </div>
+      <h1 id="hero-title" class="text-4xl font-bold mb-3">BravoDrive</h1>
+      <p id="hero-tagline" class="text-slate-400 text-lg">Your ride, your way</p><button onclick="goToAdminCode()" class="mt-4 text-sm text-slate-500 hover:text-slate-400">Admin Access</button>
+     </div>
+    </div><!-- Auth Form -->
+    <div class="bg-slate-900 rounded-t-3xl p-6 slide-up" style="min-height: 400px;">
+     <div id="auth-tabs" class="flex gap-2 mb-6"><button onclick="switchAuthTab('login')" id="tab-login" class="flex-1 py-3 rounded-xl font-semibold transition-all bg-emerald-500 text-white"> Sign In </button> <button onclick="switchAuthTab('register')" id="tab-register" class="flex-1 py-3 rounded-xl font-semibold transition-all bg-slate-800 text-slate-400"> Register </button>
+     </div><!-- Login Form -->
+     <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+      <div><label class="block text-sm text-slate-400 mb-2">Phone Number</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="phone" class="w-5 h-5 text-slate-500"></i> <input type="tel" id="login-phone" placeholder="+268 76 123 456" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+       <p class="text-xs text-slate-500 mt-1">Eswatini format: +268 followed by 8 digits</p>
+      </div>
+      <div><label class="block text-sm text-slate-400 mb-2">Password</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="lock" class="w-5 h-5 text-slate-500"></i> <input type="password" id="login-password" placeholder="Enter password" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+      </div><button type="submit" id="login-btn" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl font-semibold text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 transition-all"> Continue </button>
+     </form><!-- Register Form -->
+     <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden overflow-y-auto max-h-[600px]">
+      <div><label class="block text-sm text-slate-400 mb-2">Full Name</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="user" class="w-5 h-5 text-slate-500"></i> <input type="text" id="reg-name" placeholder="John Doe" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+      </div>
+      <div><label class="block text-sm text-slate-400 mb-2">Phone Number</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="phone" class="w-5 h-5 text-slate-500"></i> <input type="tel" id="reg-phone" placeholder="+268 76 123 456" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+       <p class="text-xs text-slate-500 mt-1">Eswatini format: +268 followed by 8 digits</p>
+      </div>
+      <div><label class="block text-sm text-slate-400 mb-2">Password</label>
+       <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="lock" class="w-5 h-5 text-slate-500"></i> <input type="password" id="reg-password" placeholder="Create password" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+       </div>
+      </div>
+      <div><label class="block text-sm text-slate-400 mb-2">I am a</label>
+       <div class="flex gap-3"><button type="button" onclick="selectRole('passenger')" id="role-passenger" class="flex-1 py-4 bg-emerald-500 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all"> <i data-lucide="user" class="w-5 h-5"></i> Passenger </button> <button type="button" onclick="selectRole('driver')" id="role-driver" class="flex-1 py-4 bg-slate-800 text-slate-400 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all"> <i data-lucide="car" class="w-5 h-5"></i> Driver </button>
+       </div>
+      </div><!-- Driver Fields -->
+      <div id="driver-fields" class="space-y-4 hidden border-t border-slate-700 pt-4">
+       <div><label class="block text-sm text-slate-400 mb-2">Car Type</label>
+        <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="car" class="w-5 h-5 text-slate-500"></i> <input type="text" id="reg-car" placeholder="Toyota Camry" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+        </div>
+       </div>
+       <div><label class="block text-sm text-slate-400 mb-2">Plate Number</label>
+        <div class="flex items-center bg-slate-800 rounded-xl px-4"><i data-lucide="hash" class="w-5 h-5 text-slate-500"></i> <input type="text" id="reg-plate" placeholder="ABC 1234" class="flex-1 bg-transparent py-4 px-3 outline-none text-white placeholder-slate-500">
+        </div>
+       </div><!-- Document Upload -->
+       <p class="text-slate-400 text-sm font-medium">Required Documents for Verification</p>
+       <div><label class="block text-sm text-slate-400 mb-2">ID/Passport Photo</label>
+        <div class="bg-slate-800 rounded-xl p-4 border-2 border-dashed border-slate-700 cursor-pointer hover:border-emerald-500 transition-all" onclick="document.getElementById('id-photo-input').click()"><input type="file" id="id-photo-input" accept="image/*" class="hidden">
+         <div class="text-center"><i data-lucide="upload" class="w-6 h-6 text-slate-500 mx-auto mb-2"></i>
+          <p class="text-slate-400 text-sm">Click to upload ID/Passport</p>
+          <p id="id-photo-preview" class="text-emerald-400 text-xs mt-1 hidden">✓ Document uploaded</p>
+         </div>
+        </div>
+       </div>
+       <div><label class="block text-sm text-slate-400 mb-2">Driver License Photo</label>
+        <div class="bg-slate-800 rounded-xl p-4 border-2 border-dashed border-slate-700 cursor-pointer hover:border-emerald-500 transition-all" onclick="document.getElementById('license-photo-input').click()"><input type="file" id="license-photo-input" accept="image/*" class="hidden">
+         <div class="text-center"><i data-lucide="upload" class="w-6 h-6 text-slate-500 mx-auto mb-2"></i>
+          <p class="text-slate-400 text-sm">Click to upload License</p>
+          <p id="license-photo-preview" class="text-emerald-400 text-xs mt-1 hidden">✓ Document uploaded</p>
+         </div>
+        </div>
+       </div>
+       <div><label class="block text-sm text-slate-400 mb-2">Profile Photo</label>
+        <div class="bg-slate-800 rounded-xl p-4 border-2 border-dashed border-slate-700 cursor-pointer hover:border-emerald-500 transition-all" onclick="document.getElementById('profile-photo-input').click()"><input type="file" id="profile-photo-input" accept="image/*" class="hidden">
+         <div class="text-center"><i data-lucide="upload" class="w-6 h-6 text-slate-500 mx-auto mb-2"></i>
+          <p class="text-slate-400 text-sm">Click to upload Profile Photo</p>
+          <p id="profile-photo-preview" class="text-emerald-400 text-xs mt-1 hidden">✓ Document uploaded</p>
+         </div>
+        </div>
+       </div>
+      </div><button type="submit" id="register-btn" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl font-semibold text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 transition-all"> Create Account </button>
+     </form>
+     <p id="auth-error" class="text-red-400 text-sm text-center mt-4 hidden"></p>
+    </div>
+   </div><!-- Passenger Dashboard -->
+   <div id="passenger-screen" class="h-full flex flex-col hidden"><!-- Header -->
+    <div class="bg-slate-900 px-4 py-4 flex items-center justify-between">
+     <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center"><i data-lucide="user" class="w-5 h-5"></i>
+      </div>
+      <div>
+       <p class="text-sm text-slate-400">Welcome back</p>
+       <p id="passenger-name" class="font-semibold">Passenger</p>
+      </div>
+     </div>
+     <div class="flex gap-2"><button onclick="showHistory()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="clock" class="w-5 h-5 text-slate-400"></i> </button> <button onclick="logout()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="log-out" class="w-5 h-5 text-slate-400"></i> </button>
+     </div>
+    </div><!-- Map Area -->
+    <div class="map-container flex-1 relative min-h-[250px]">
+     <div class="road road-h" style="top: 25%;"></div>
+     <div class="road road-h" style="top: 50%;"></div>
+     <div class="road road-h" style="top: 75%;"></div>
+     <div class="road road-v" style="left: 20%;"></div>
+     <div class="road road-v" style="left: 50%;"></div>
+     <div class="road road-v" style="left: 80%;"></div><!-- Pickup Marker -->
+     <div id="pickup-marker" class="absolute z-20 hidden" style="left: 30%; top: 40%;">
+      <div class="relative">
+       <div class="absolute -inset-4 bg-emerald-500/30 rounded-full pulse-ring"></div>
+       <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg"><i data-lucide="map-pin" class="w-4 h-4"></i>
+       </div>
+      </div>
+     </div><!-- Destination Marker -->
+     <div id="dest-marker" class="absolute z-20 hidden" style="left: 70%; top: 60%;">
+      <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center shadow-lg"><i data-lucide="flag" class="w-4 h-4"></i>
+      </div>
+     </div><!-- Driver Marker -->
+     <div id="driver-marker" class="absolute z-20 hidden" style="left: 50%; top: 50%;">
+      <div class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg"><i data-lucide="car" class="w-5 h-5"></i>
+      </div>
+     </div><!-- Route Line -->
+     <svg id="route-line" class="absolute inset-0 z-10 hidden" style="width: 100%; height: 100%;"><line x1="30%" y1="40%" x2="70%" y2="60%" stroke="#00d4aa" stroke-width="3" stroke-dasharray="8,8" />
+     </svg>
+    </div><!-- Ride Request Panel -->
+    <div id="ride-request-panel" class="bg-slate-900 rounded-t-3xl p-6 slide-up">
+     <h2 class="text-xl font-bold mb-4">Where to?</h2>
+     <div class="space-y-3 mb-6">
+      <div class="flex items-center gap-3 bg-slate-800 rounded-xl p-4">
+       <div class="w-3 h-3 bg-emerald-500 rounded-full"></div><input type="text" id="pickup-input" placeholder="Pickup location" class="flex-1 bg-transparent outline-none placeholder-slate-500" oninput="updatePickupLocation(this.value)"><button type="button" onclick="pasteLocation('pickup')" class="flex-shrink-0 w-8 h-8 hover:bg-slate-700 rounded-lg flex items-center justify-center transition-all" title="Paste location"><i data-lucide="clipboard" class="w-4 h-4 text-slate-400"></i></button>
+      </div>
+      <div class="flex items-center gap-3 bg-slate-800 rounded-xl p-4">
+       <div class="w-3 h-3 bg-red-500 rounded-full"></div><input type="text" id="dest-input" placeholder="Where to?" class="flex-1 bg-transparent outline-none placeholder-slate-500" oninput="updateDestLocation(this.value)"><button type="button" onclick="pasteLocation('dest')" class="flex-shrink-0 w-8 h-8 hover:bg-slate-700 rounded-lg flex items-center justify-center transition-all" title="Paste location"><i data-lucide="clipboard" class="w-4 h-4 text-slate-400"></i></button>
+      </div>
+     </div><!-- Fare Estimate -->
+     <div id="fare-estimate" class="bg-slate-800/50 rounded-xl p-4 mb-6 hidden">
+      <div class="flex justify-between items-center">
+       <div>
+        <p class="text-slate-400 text-sm">Estimated Fare</p>
+        <p id="estimated-fare" class="text-2xl font-bold text-emerald-400">E0.00</p>
+       </div>
+       <div class="text-right">
+        <p class="text-slate-400 text-sm">Distance</p>
+        <p id="estimated-distance" class="text-lg font-semibold">0.0 km</p>
+       </div>
+      </div>
+      <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2 mt-3"><i data-lucide="banknote" class="w-5 h-5 text-emerald-400 flex-shrink-0"></i>
+       <div>
+        <p class="text-emerald-400 font-semibold text-sm">Cash Payment Only</p>
+        <p class="text-emerald-400/80 text-xs">Pay driver directly in cash</p>
+       </div>
+      </div>
+     </div><button onclick="requestRide()" id="request-ride-btn" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl font-semibold shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled> Request Ride </button>
+    </div><!-- Active Ride Panel -->
+    <div id="active-ride-panel" class="bg-slate-900 rounded-t-3xl p-6 slide-up hidden">
+     <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+       <div id="ride-status-badge" class="status-badge px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-sm font-medium">
+        Finding Driver
+       </div>
+      </div><button onclick="cancelRide()" id="cancel-ride-btn" class="text-red-400 text-sm font-medium"> Cancel </button>
+     </div><!-- Driver Info (shown when accepted) -->
+     <div id="driver-info" class="bg-slate-800 rounded-xl p-4 mb-4 hidden">
+      <div class="flex items-center gap-4">
+       <div class="w-14 h-14 bg-indigo-500 rounded-full flex items-center justify-center"><i data-lucide="user" class="w-7 h-7"></i>
+       </div>
+       <div class="flex-1">
+        <p id="driver-name-display" class="font-semibold text-lg">Driver Name</p>
+        <p id="driver-car-display" class="text-slate-400 text-sm">Car Type • Plate</p>
+       </div>
+       <div class="flex gap-2">
+        <div class="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center"><i data-lucide="phone" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+       </div>
+      </div>
+     </div><!-- Trip Details -->
+     <div class="space-y-3">
+      <div class="flex items-start gap-3">
+       <div class="w-8 h-8 bg-emerald-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+        <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
+       </div>
+       <div>
+        <p class="text-slate-400 text-sm">Pickup</p>
+        <p id="pickup-display" class="font-medium">Loading...</p>
+       </div>
+      </div>
+      <div class="flex items-start gap-3">
+       <div class="w-8 h-8 bg-red-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+        <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+       </div>
+       <div>
+        <p class="text-slate-400 text-sm">Destination</p>
+        <p id="dest-display" class="font-medium">Loading...</p>
+       </div>
+      </div>
+     </div>
+     <div class="mt-6 pt-4 border-t border-slate-800 flex justify-between items-center">
+      <div>
+       <p class="text-slate-400 text-sm">Fare</p>
+       <p id="ride-fare-display" class="text-xl font-bold text-emerald-400">E0.00</p>
+      </div>
+      <div class="text-right">
+       <p class="text-slate-400 text-sm">Payment</p>
+       <p class="font-medium flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4 text-emerald-400"></i> Cash</p>
+      </div>
+     </div>
+    </div>
+   </div><!-- Driver Dashboard -->
+   <div id="driver-screen" class="h-full flex flex-col hidden"><!-- Header -->
+    <div class="bg-slate-900 px-4 py-4 flex items-center justify-between">
+     <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-gradient-to-br from-indigo-400 to-purple-500 rounded-full flex items-center justify-center"><i data-lucide="car" class="w-5 h-5"></i>
+      </div>
+      <div>
+       <p class="text-sm text-slate-400">Driver Mode</p>
+       <p id="driver-profile-name" class="font-semibold">Driver</p>
+      </div>
+     </div>
+     <div class="flex items-center gap-3">
+      <div id="verification-status" class="px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-xs font-medium">
+       Pending Verification
+      </div><button onclick="logout()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="log-out" class="w-5 h-5 text-slate-400"></i> </button>
+     </div>
+    </div><!-- Verification Pending Alert -->
+    <div id="verification-alert" class="bg-yellow-500/10 border border-yellow-500/30 mx-4 mt-4 rounded-xl p-4">
+     <div class="flex gap-3"><i data-lucide="alert-circle" class="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5"></i>
+      <div>
+       <p class="text-yellow-400 font-medium text-sm">Awaiting Admin Verification</p>
+       <p class="text-yellow-400/80 text-xs mt-1">Your documents have been submitted. You'll be notified once verified.</p>
+      </div>
+     </div>
+    </div><!-- Online Toggle -->
+    <div class="px-4 py-3 bg-slate-900/50">
+     <div class="flex items-center justify-between bg-slate-800 rounded-xl p-4">
+      <div class="flex items-center gap-3">
+       <div id="online-indicator" class="w-3 h-3 bg-slate-500 rounded-full transition-all"></div><span id="online-status-text" class="font-medium">Offline</span>
+      </div><button onclick="toggleOnline()" id="online-toggle" class="px-6 py-2 bg-emerald-500 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled> Go Online </button>
+     </div>
+    </div><!-- Map Area -->
+    <div class="map-container flex-1 relative min-h-[200px]">
+     <div class="road road-h" style="top: 30%;"></div>
+     <div class="road road-h" style="top: 60%;"></div>
+     <div class="road road-v" style="left: 33%;"></div>
+     <div class="road road-v" style="left: 66%;"></div><!-- Driver Location -->
+     <div class="absolute z-20" style="left: 50%; top: 50%; transform: translate(-50%, -50%);">
+      <div class="relative">
+       <div class="absolute -inset-6 bg-indigo-500/20 rounded-full pulse-ring"></div>
+       <div class="w-12 h-12 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg"><i data-lucide="car" class="w-6 h-6"></i>
+       </div>
+      </div>
+     </div>
+    </div><!-- Waiting Panel -->
+    <div id="driver-waiting-panel" class="bg-slate-900 rounded-t-3xl p-6 slide-up">
+     <div class="text-center">
+      <div class="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4"><i data-lucide="radio" class="w-8 h-8 text-slate-400"></i>
+      </div>
+      <h3 class="text-xl font-semibold mb-2">Waiting for rides</h3>
+      <p class="text-slate-400">Go online to start receiving ride requests</p>
+     </div><!-- Today's Stats -->
+     <div class="grid grid-cols-3 gap-4 mt-6">
+      <div class="bg-slate-800 rounded-xl p-4 text-center">
+       <p id="today-rides" class="text-2xl font-bold text-emerald-400">0</p>
+       <p class="text-slate-400 text-sm">Rides</p>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 text-center">
+       <p id="today-earnings" class="text-2xl font-bold text-emerald-400">E0</p>
+       <p class="text-slate-400 text-sm">Earned</p>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 text-center">
+       <p id="today-hours" class="text-2xl font-bold text-emerald-400">0h</p>
+       <p class="text-slate-400 text-sm">Online</p>
+      </div>
+     </div>
+    </div><!-- Incoming Ride Request -->
+    <div id="incoming-ride-panel" class="bg-slate-900 rounded-t-3xl p-6 slide-up hidden">
+     <div class="flex items-center gap-3 mb-4">
+      <div class="w-12 h-12 bg-yellow-500/20 rounded-full flex items-center justify-center animate-pulse"><i data-lucide="bell" class="w-6 h-6 text-yellow-400"></i>
+      </div>
+      <div>
+       <h3 class="text-xl font-semibold">New Ride Request!</h3>
+       <p id="request-timer" class="text-slate-400 text-sm">Expires in 30s</p>
+      </div>
+     </div>
+     <div class="bg-slate-800 rounded-xl p-4 mb-4">
+      <div class="flex items-center justify-between mb-4">
+       <div>
+        <p class="text-slate-400 text-sm">Passenger</p>
+        <p id="request-passenger-name" class="font-semibold text-lg">Passenger Name</p>
+       </div>
+       <div class="text-right">
+        <p class="text-slate-400 text-sm">Fare</p>
+        <p id="request-fare" class="text-xl font-bold text-emerald-400">E0.00</p>
+       </div>
+      </div>
+      <div class="space-y-3">
+       <div class="flex items-start gap-3">
+        <div class="w-6 h-6 bg-emerald-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+         <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
+        </div>
+        <div>
+         <p class="text-slate-400 text-xs">PICKUP</p>
+         <p id="request-pickup" class="text-sm">Loading...</p>
+        </div>
+       </div>
+       <div class="flex items-start gap-3">
+        <div class="w-6 h-6 bg-red-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+         <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+        </div>
+        <div>
+         <p class="text-slate-400 text-xs">DESTINATION</p>
+         <p id="request-destination" class="text-sm">Loading...</p>
+        </div>
+       </div>
+      </div>
+      <div class="flex items-center gap-4 mt-4 pt-4 border-t border-slate-700">
+       <div class="flex items-center gap-2"><i data-lucide="map" class="w-4 h-4 text-slate-400"></i> <span id="request-distance" class="text-sm">0 km</span>
+       </div>
+       <div class="flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4 text-emerald-400"></i> <span class="text-sm">Cash</span>
+       </div>
+      </div>
+     </div>
+     <div class="flex gap-3"><button onclick="rejectRide()" class="flex-1 py-4 bg-red-500/20 text-red-400 rounded-xl font-semibold hover:bg-red-500/30 transition-all"> Decline </button> <button onclick="acceptRide()" class="flex-1 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl font-semibold shadow-lg hover:shadow-emerald-500/50 transition-all"> Accept </button>
+     </div>
+    </div><!-- Active Trip Panel (Driver) -->
+    <div id="driver-trip-panel" class="bg-slate-900 rounded-t-3xl p-6 slide-up hidden">
+     <div class="flex items-center justify-between mb-4">
+      <div id="driver-trip-status" class="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-sm font-medium status-badge">
+       En Route to Pickup
+      </div>
+     </div><!-- Navigation Info -->
+     <div class="bg-slate-800 rounded-xl p-4 mb-4">
+      <div class="flex items-center gap-4">
+       <div class="w-14 h-14 bg-emerald-500 rounded-xl flex items-center justify-center"><i data-lucide="navigation" class="w-7 h-7"></i>
+       </div>
+       <div>
+        <p id="nav-instruction" class="font-semibold text-lg">Head to pickup</p>
+        <p id="nav-address" class="text-slate-400">Loading address...</p>
+       </div>
+      </div>
+     </div><!-- Passenger Info -->
+     <div class="bg-slate-800 rounded-xl p-4 mb-4">
+      <div class="flex items-center justify-between">
+       <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-indigo-500/20 rounded-full flex items-center justify-center"><i data-lucide="user" class="w-6 h-6 text-indigo-400"></i>
+        </div>
+        <div>
+         <p id="trip-passenger-name" class="font-semibold">Passenger</p>
+         <p class="text-slate-400 text-sm">Passenger</p>
+        </div>
+       </div>
+       <div class="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center"><i data-lucide="phone" class="w-5 h-5 text-emerald-400"></i>
+       </div>
+      </div>
+     </div><!-- Trip Details -->
+     <div class="flex justify-between items-center mb-6">
+      <div>
+       <p class="text-slate-400 text-sm">Fare</p>
+       <p id="driver-trip-fare" class="text-xl font-bold text-emerald-400">E0.00</p>
+      </div>
+      <div class="text-right">
+       <p class="text-slate-400 text-sm">Distance</p>
+       <p id="driver-trip-distance" class="font-semibold">0 km</p>
+      </div>
+     </div><button onclick="updateTripStatus()" id="trip-action-btn" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl font-semibold shadow-lg"> Arrived at Pickup </button>
+    </div>
+   </div><!-- Ride History Modal -->
+   <div id="history-modal" class="fixed inset-0 bg-black/80 z-50 hidden fade-in">
+    <div class="h-full bg-slate-900 flex flex-col">
+     <div class="p-4 flex items-center justify-between border-b border-slate-800">
+      <h2 class="text-xl font-bold">Ride History</h2><button onclick="closeHistory()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="x" class="w-5 h-5"></i> </button>
+     </div>
+     <div id="history-list" class="flex-1 overflow-auto p-4 space-y-3">
+      <div class="text-center py-12 text-slate-400"><i data-lucide="clock" class="w-12 h-12 mx-auto mb-4 opacity-50"></i>
+       <p>No ride history yet</p>
+      </div>
+     </div>
+    </div>
+   </div><!-- Toast Notification -->
+   <div id="toast" class="fixed bottom-4 left-4 right-4 bg-slate-800 rounded-xl p-4 transform translate-y-full opacity-0 transition-all duration-300 z-50">
+    <div class="flex items-center gap-3">
+     <div id="toast-icon" class="w-8 h-8 bg-emerald-500/20 rounded-full flex items-center justify-center"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+     </div>
+     <p id="toast-message" class="flex-1">Message</p>
+    </div>
+   </div><!-- Loading Overlay -->
+   <div id="loading-overlay" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center hidden">
+    <div class="text-center">
+     <div class="w-16 h-16 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+     <p id="loading-text" class="text-slate-400">Loading...</p>
+    </div>
+   </div><!-- Document Viewer Modal -->
+   <div id="document-viewer" class="fixed inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-xl max-w-2xl w-full max-h-screen overflow-auto">
+     <div class="sticky top-0 flex items-center justify-between p-4 border-b border-slate-800 bg-slate-900">
+      <h2 id="doc-title" class="font-bold">Document</h2><button onclick="closeDocumentViewer()" class="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center"> <i data-lucide="x" class="w-5 h-5"></i> </button>
+     </div>
+     <div class="p-4"><img id="doc-image" src="" alt="Document" class="w-full rounded-lg mb-4">
+      <div class="flex gap-3"><button onclick="approveDriver()" class="flex-1 py-3 bg-emerald-500/20 text-emerald-400 rounded-xl font-semibold hover:bg-emerald-500/30 transition-all"> ✓ Approve Driver </button> <button onclick="rejectDriver()" class="flex-1 py-3 bg-red-500/20 text-red-400 rounded-xl font-semibold hover:bg-red-500/30 transition-all"> ✗ Reject Driver </button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // ==================== CONFIG & STATE ====================
+    const defaultConfig = {
+      app_title: 'BravoDrive',
+      tagline: 'Your ride, your way',
+      currency_symbol: 'E',
+      primary_color: '#00d4aa',
+      secondary_color: '#1e293b',
+      text_color: '#ffffff',
+      accent_color: '#6366f1',
+      background_color: '#0f172a'
+    };
+
+    let currentUser = null;
+    let isAdmin = false;
+    let selectedRole = 'passenger';
+    let isOnline = false;
+    let currentRide = null;
+    let pendingRideRequest = null;
+    let requestTimer = null;
+    let allData = [];
+    let selectedDriverForReview = null;
+
+    // ==================== SDK INITIALIZATION ====================
+    const dataHandler = {
+      onDataChanged(data) {
+        allData = data;
+        updateUIFromData();
+      }
+    };
+
+    async function initApp() {
+      try {
+        if (window.elementSdk) {
+          window.elementSdk.init({
+            defaultConfig,
+            onConfigChange: async (config) => {
+              document.getElementById('hero-title').textContent = config.app_title || defaultConfig.app_title;
+              document.getElementById('hero-tagline').textContent = config.tagline || defaultConfig.tagline;
+            },
+            mapToCapabilities: (config) => ({
+              recolorables: [
+                {
+                  get: () => config.background_color || defaultConfig.background_color,
+                  set: (v) => window.elementSdk.setConfig({ background_color: v })
+                },
+                {
+                  get: () => config.secondary_color || defaultConfig.secondary_color,
+                  set: (v) => window.elementSdk.setConfig({ secondary_color: v })
+                },
+                {
+                  get: () => config.text_color || defaultConfig.text_color,
+                  set: (v) => window.elementSdk.setConfig({ text_color: v })
+                },
+                {
+                  get: () => config.primary_color || defaultConfig.primary_color,
+                  set: (v) => window.elementSdk.setConfig({ primary_color: v })
+                },
+                {
+                  get: () => config.accent_color || defaultConfig.accent_color,
+                  set: (v) => window.elementSdk.setConfig({ accent_color: v })
+                }
+              ],
+              borderables: [],
+              fontEditable: undefined,
+              fontSizeable: undefined
+            }),
+            mapToEditPanelValues: (config) => new Map([
+              ['app_title', config.app_title || defaultConfig.app_title],
+              ['tagline', config.tagline || defaultConfig.tagline],
+              ['currency_symbol', config.currency_symbol || defaultConfig.currency_symbol]
+            ])
+          });
+        }
+
+        if (window.dataSdk) {
+          const result = await window.dataSdk.init(dataHandler);
+          if (!result.isOk) {
+            console.error('Failed to initialize Data SDK');
+          }
+        }
+
+        lucide.createIcons();
+      } catch (error) {
+        console.error('Init error:', error);
+      }
+    }
+
+    initApp();
+
+    // ==================== UI HELPERS ====================
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      const toastIcon = document.getElementById('toast-icon');
+      
+      toastMessage.textContent = message;
+      
+      if (type === 'error') {
+        toastIcon.innerHTML = '<i data-lucide="x" class="w-4 h-4 text-red-400"></i>';
+        toastIcon.className = 'w-8 h-8 bg-red-500/20 rounded-full flex items-center justify-center';
+      } else {
+        toastIcon.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>';
+        toastIcon.className = 'w-8 h-8 bg-emerald-500/20 rounded-full flex items-center justify-center';
+      }
+      
+      toast.classList.remove('translate-y-full', 'opacity-0');
+      lucide.createIcons();
+      
+      setTimeout(() => {
+        toast.classList.add('translate-y-full', 'opacity-0');
+      }, 3000);
+    }
+
+    function formatCurrency(amount) {
+      const symbol = window.elementSdk ? (window.elementSdk.config.currency_symbol || defaultConfig.currency_symbol) : defaultConfig.currency_symbol;
+      return symbol + amount.toFixed(2);
+    }
+
+    function showLoading(text = 'Loading...') {
+      document.getElementById('loading-text').textContent = text;
+      document.getElementById('loading-overlay').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loading-overlay').classList.add('hidden');
+    }
+
+    function showAuthError(message) {
+      const error = document.getElementById('auth-error');
+      error.textContent = message;
+      error.classList.remove('hidden');
+      setTimeout(() => error.classList.add('hidden'), 5000);
+    }
+
+    function handleFileUpload(input, previewId) {
+      const file = input.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          input.dataset.base64 = e.target.result;
+          document.getElementById(previewId).classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function goToAdminCode() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('admin-code-screen').classList.remove('hidden');
+    }
+
+    function handleAdminCode(event) {
+      event.preventDefault();
+      const code = document.getElementById('admin-code-input').value.trim();
+      
+      if (code === 'BRAVOADMIN2024') {
+        isAdmin = true;
+        currentUser = { role: 'admin' };
+        document.getElementById('admin-code-screen').classList.add('hidden');
+        document.getElementById('admin-screen').classList.remove('hidden');
+        updateAdminPanel();
+        showToast('Admin access granted!');
+      } else {
+        document.getElementById('admin-error').textContent = 'Invalid admin code';
+        document.getElementById('admin-error').classList.remove('hidden');
+        setTimeout(() => document.getElementById('admin-error').classList.add('hidden'), 3000);
+      }
+    }
+
+    function updateAdminPanel() {
+      const pendingDrivers = allData.filter(d => d.type === 'user' && d.role === 'driver' && d.verification_status === 'pending');
+      document.getElementById('pending-count').textContent = pendingDrivers.length;
+      
+      const listContainer = document.getElementById('verification-list');
+      
+      if (pendingDrivers.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-4 opacity-50"></i>
+            <p>No pending verifications</p>
+          </div>
+        `;
+      } else {
+        listContainer.innerHTML = pendingDrivers.map(driver => `
+          <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <p class="font-semibold text-lg">${driver.name}</p>
+                <p class="text-slate-400 text-sm">${driver.phone}</p>
+              </div>
+              <span class="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-xs font-medium">Pending</span>
+            </div>
+            <div class="space-y-2 mb-4 text-sm">
+              <p><span class="text-slate-400">Car:</span> ${driver.car_type} • ${driver.plate_number}</p>
+              <p><span class="text-slate-400">Applied:</span> ${new Date(driver.verification_requested_at).toLocaleDateString()}</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="viewDocument('${driver.user_id}', 'id_photo')" class="py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-medium transition-all">
+                ID
+              </button>
+              <button onclick="viewDocument('${driver.user_id}', 'license_photo')" class="py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-medium transition-all">
+                License
+              </button>
+              <button onclick="viewDocument('${driver.user_id}', 'profile_photo')" class="py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-medium transition-all">
+                Profile
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+      
+      lucide.createIcons();
+    }
+
+    function viewDocument(userId, docType) {
+      const driver = allData.find(d => d.user_id === userId);
+      if (!driver) return;
+      
+      selectedDriverForReview = driver;
+      
+      let docUrl, docName;
+      if (docType === 'id_photo') {
+        docUrl = driver.id_photo;
+        docName = driver.name + ' - ID';
+      } else if (docType === 'license_photo') {
+        docUrl = driver.license_photo;
+        docName = driver.name + ' - License';
+      } else {
+        docUrl = driver.profile_photo;
+        docName = driver.name + ' - Profile Photo';
+      }
+      
+      document.getElementById('doc-title').textContent = docName;
+      document.getElementById('doc-image').src = docUrl;
+      document.getElementById('document-viewer').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    async function approveDriver() {
+      if (!selectedDriverForReview) return;
+      
+      showLoading('Approving driver...');
+      
+      const updatedDriver = {
+        ...selectedDriverForReview,
+        verification_status: 'approved',
+        verified_at: new Date().toISOString()
+      };
+      
+      const result = await window.dataSdk.update(updatedDriver);
+      hideLoading();
+      
+      if (result.isOk) {
+        closeDocumentViewer();
+        updateAdminPanel();
+        showToast('Driver ' + selectedDriverForReview.name + ' approved!');
+        selectedDriverForReview = null;
+      } else {
+        showToast('Failed to approve driver', 'error');
+      }
+    }
+
+    async function rejectDriver() {
+      if (!selectedDriverForReview) return;
+      
+      showLoading('Rejecting driver...');
+      
+      const updatedDriver = {
+        ...selectedDriverForReview,
+        verification_status: 'rejected',
+        verified_at: new Date().toISOString()
+      };
+      
+      const result = await window.dataSdk.update(updatedDriver);
+      hideLoading();
+      
+      if (result.isOk) {
+        closeDocumentViewer();
+        updateAdminPanel();
+        showToast('Driver application rejected');
+        selectedDriverForReview = null;
+      } else {
+        showToast('Failed to reject driver', 'error');
+      }
+    }
+
+    function closeDocumentViewer() {
+      document.getElementById('document-viewer').classList.add('hidden');
+    }
+
+    function logoutAdmin() {
+      isAdmin = false;
+      currentUser = null;
+      document.getElementById('admin-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('admin-code-input').value = '';
+      showToast('Logged out from admin');
+    }
+
+    // ==================== AUTH FUNCTIONS ====================
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const registerForm = document.getElementById('register-form');
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+        tabLogin.className = 'flex-1 py-3 rounded-xl font-semibold transition-all bg-emerald-500 text-white';
+        tabRegister.className = 'flex-1 py-3 rounded-xl font-semibold transition-all bg-slate-800 text-slate-400';
+      } else {
+        loginForm.classList.add('hidden');
+        registerForm.classList.remove('hidden');
+        tabLogin.className = 'flex-1 py-3 rounded-xl font-semibold transition-all bg-slate-800 text-slate-400';
+        tabRegister.className = 'flex-1 py-3 rounded-xl font-semibold transition-all bg-emerald-500 text-white';
+      }
+    }
+
+    function selectRole(role) {
+      selectedRole = role;
+      const passengerBtn = document.getElementById('role-passenger');
+      const driverBtn = document.getElementById('role-driver');
+      const driverFields = document.getElementById('driver-fields');
+      
+      if (role === 'passenger') {
+        passengerBtn.className = 'flex-1 py-4 bg-emerald-500 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all text-white';
+        driverBtn.className = 'flex-1 py-4 bg-slate-800 text-slate-400 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all';
+        driverFields.classList.add('hidden');
+      } else {
+        passengerBtn.className = 'flex-1 py-4 bg-slate-800 text-slate-400 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all';
+        driverBtn.className = 'flex-1 py-4 bg-emerald-500 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all text-white';
+        driverFields.classList.remove('hidden');
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const phone = document.getElementById('login-phone').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+      
+      if (!phone || !password) {
+        showAuthError('Please enter your phone and password');
+        return;
+      }
+      
+      // Validate Eswatini phone format
+      const phoneRegex = /^\+268\s*\d{8}$/;
+      if (!phoneRegex.test(phone.replace(/\s+/g, ' '))) {
+        showAuthError('Invalid phone format. Use: +268 XXXXXXXX');
+        return;
+      }
+      
+      showLoading('Signing in...');
+      
+      const user = allData.find(d => d.type === 'user' && d.phone === phone && d.password === password);
+      
+      if (user) {
+        currentUser = user;
+        hideLoading();
+        showDashboard();
+        showToast('Welcome back!');
+      } else {
+        hideLoading();
+        showAuthError('Invalid phone or password');
+      }
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+      const name = document.getElementById('reg-name').value.trim();
+      const phone = document.getElementById('reg-phone').value.trim();
+      const password = document.getElementById('reg-password').value.trim();
+      
+      if (!name || !phone || !password) {
+        showAuthError('Please fill in all required fields');
+        return;
+      }
+      
+      // Validate Eswatini phone format
+      const phoneRegex = /^\+268\s*\d{8}$/;
+      if (!phoneRegex.test(phone.replace(/\s+/g, ' '))) {
+        showAuthError('Invalid phone format. Use: +268 XXXXXXXX');
+        return;
+      }
+      
+      // Validate password
+      if (password.length < 6) {
+        showAuthError('Password must be at least 6 characters');
+        return;
+      }
+      
+      if (selectedRole === 'driver') {
+        const car = document.getElementById('reg-car').value.trim();
+        const plate = document.getElementById('reg-plate').value.trim();
+        const idPhotoInput = document.getElementById('id-photo-input');
+        const licensePhotoInput = document.getElementById('license-photo-input');
+        const profilePhotoInput = document.getElementById('profile-photo-input');
+        
+        if (!car || !plate) {
+          showAuthError('Please enter your vehicle details');
+          return;
+        }
+        
+        if (!idPhotoInput.dataset.base64 || !licensePhotoInput.dataset.base64 || !profilePhotoInput.dataset.base64) {
+          showAuthError('Please upload all required documents');
+          return;
+        }
+      }
+      
+      const existingUser = allData.find(d => d.type === 'user' && d.phone === phone);
+      if (existingUser) {
+        showAuthError('An account with this phone number already exists');
+        return;
+      }
+      
+      if (allData.length >= 999) {
+        showAuthError('Maximum data limit reached. Please try again later.');
+        return;
+      }
+      
+      showLoading('Creating account...');
+      
+      const userId = 'user_' + Date.now();
+      const userData = {
+        type: 'user',
+        user_id: userId,
+        name: name,
+        phone: phone,
+        password: password,
+        role: selectedRole,
+        car_type: selectedRole === 'driver' ? document.getElementById('reg-car').value.trim() : '',
+        plate_number: selectedRole === 'driver' ? document.getElementById('reg-plate').value.trim() : '',
+        online_status: false,
+        verification_status: selectedRole === 'driver' ? 'pending' : 'approved',
+        id_photo: selectedRole === 'driver' ? document.getElementById('id-photo-input').dataset.base64 : '',
+        license_photo: selectedRole === 'driver' ? document.getElementById('license-photo-input').dataset.base64 : '',
+        profile_photo: selectedRole === 'driver' ? document.getElementById('profile-photo-input').dataset.base64 : '',
+        verification_requested_at: selectedRole === 'driver' ? new Date().toISOString() : '',
+        verified_at: '',
+        created_at: new Date().toISOString()
+      };
+      
+      const result = await window.dataSdk.create(userData);
+      hideLoading();
+      
+      if (result.isOk) {
+        setTimeout(() => {
+          const newUser = allData.find(d => d.user_id === userId);
+          if (newUser) {
+            currentUser = newUser;
+            showDashboard();
+            if (selectedRole === 'driver') {
+              showToast('Account created! Awaiting admin verification...');
+            } else {
+              showToast('Account created successfully!');
+            }
+          }
+        }, 500);
+      } else {
+        showAuthError('Failed to create account. Please try again.');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      currentRide = null;
+      isOnline = false;
+      
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('passenger-screen').classList.add('hidden');
+      document.getElementById('driver-screen').classList.add('hidden');
+      
+      document.getElementById('login-phone').value = '';
+      document.getElementById('reg-name').value = '';
+      document.getElementById('reg-phone').value = '';
+      document.getElementById('reg-car').value = '';
+      document.getElementById('reg-plate').value = '';
+      
+      showToast('Logged out successfully');
+    }
+
+    function showDashboard() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      
+      if (currentUser.role === 'driver') {
+        document.getElementById('driver-screen').classList.remove('hidden');
+        document.getElementById('driver-profile-name').textContent = currentUser.name;
+        
+        const statusEl = document.getElementById('verification-status');
+        const verificationAlert = document.getElementById('verification-alert');
+        const onlineToggle = document.getElementById('online-toggle');
+        
+        if (currentUser.verification_status === 'approved') {
+          statusEl.className = 'px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-xs font-medium';
+          statusEl.textContent = 'Verified';
+          verificationAlert.classList.add('hidden');
+          onlineToggle.disabled = false;
+        } else if (currentUser.verification_status === 'rejected') {
+          statusEl.className = 'px-3 py-1 bg-red-500/20 text-red-400 rounded-full text-xs font-medium';
+          statusEl.textContent = 'Application Rejected';
+          verificationAlert.innerHTML = `
+            <div class="flex gap-3">
+              <i data-lucide="x-circle" class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5"></i>
+              <div>
+                <p class="text-red-400 font-medium text-sm">Application Rejected</p>
+                <p class="text-red-400/80 text-xs mt-1">Your driver application was not approved. Please contact support.</p>
+              </div>
+            </div>
+          `;
+          lucide.createIcons();
+          onlineToggle.disabled = true;
+        }
+        
+        updateDriverStats();
+      } else {
+        document.getElementById('passenger-screen').classList.remove('hidden');
+        document.getElementById('passenger-name').textContent = currentUser.name;
+        checkForActiveRide();
+      }
+      
+      lucide.createIcons();
+    }
+
+    // ==================== PASSENGER FUNCTIONS ====================
+    async function pasteLocation(field) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (field === 'pickup') {
+          document.getElementById('pickup-input').value = text;
+          updatePickupLocation(text);
+        } else if (field === 'dest') {
+          document.getElementById('dest-input').value = text;
+          updateDestLocation(text);
+        }
+        showToast('Location pasted!');
+      } catch (err) {
+        showToast('Unable to paste. Copy location text first.', 'error');
+      }
+    }
+
+    function updatePickupLocation(value) {
+      const marker = document.getElementById('pickup-marker');
+      if (value.length > 0) {
+        marker.classList.remove('hidden');
+      } else {
+        marker.classList.add('hidden');
+      }
+      updateFareEstimate();
+    }
+
+    function updateDestLocation(value) {
+      const marker = document.getElementById('dest-marker');
+      const routeLine = document.getElementById('route-line');
+      if (value.length > 0) {
+        marker.classList.remove('hidden');
+        routeLine.classList.remove('hidden');
+      } else {
+        marker.classList.add('hidden');
+        routeLine.classList.add('hidden');
+      }
+      updateFareEstimate();
+    }
+
+    function updateFareEstimate() {
+      const pickup = document.getElementById('pickup-input').value;
+      const dest = document.getElementById('dest-input').value;
+      const fareEstimate = document.getElementById('fare-estimate');
+      const requestBtn = document.getElementById('request-ride-btn');
+      
+      if (pickup && dest) {
+        const distance = (Math.random() * 13 + 2).toFixed(1);
+        const fare = (2 + parseFloat(distance) * 1.5).toFixed(2);
+        
+        document.getElementById('estimated-fare').textContent = formatCurrency(fare);
+        document.getElementById('estimated-distance').textContent = distance + ' km';
+        
+        fareEstimate.classList.remove('hidden');
+        requestBtn.disabled = false;
+        
+        fareEstimate.dataset.fare = fare;
+        fareEstimate.dataset.distance = distance;
+      } else {
+        fareEstimate.classList.add('hidden');
+        requestBtn.disabled = true;
+      }
+    }
+
+    async function requestRide() {
+      const pickup = document.getElementById('pickup-input').value;
+      const dest = document.getElementById('dest-input').value;
+      const fareEstimate = document.getElementById('fare-estimate');
+      
+      if (!pickup || !dest) {
+        showToast('Please enter pickup and destination', 'error');
+        return;
+      }
+      
+      if (allData.length >= 999) {
+        showToast('Maximum data limit reached', 'error');
+        return;
+      }
+      
+      showLoading('Requesting ride...');
+      
+      const rideData = {
+        type: 'ride',
+        passenger_id: currentUser.user_id,
+        driver_id: '',
+        pickup_lat: 40.7128 + (Math.random() - 0.5) * 0.1,
+        pickup_lng: -74.0060 + (Math.random() - 0.5) * 0.1,
+        pickup_address: pickup,
+        destination_lat: 40.7128 + (Math.random() - 0.5) * 0.1,
+        destination_lng: -74.0060 + (Math.random() - 0.5) * 0.1,
+        destination_address: dest,
+        fare: parseFloat(fareEstimate.dataset.fare),
+        distance: parseFloat(fareEstimate.dataset.distance),
+        status: 'requested',
+        created_at: new Date().toISOString(),
+        completed_at: ''
+      };
+      
+      const result = await window.dataSdk.create(rideData);
+      hideLoading();
+      
+      if (result.isOk) {
+        showToast('Ride requested! Finding driver...');
+        
+        document.getElementById('ride-request-panel').classList.add('hidden');
+        document.getElementById('active-ride-panel').classList.remove('hidden');
+        
+        updateRideStatus('requested');
+        
+        setTimeout(() => {
+          simulateDriverAcceptance();
+        }, 5000);
+      } else {
+        showToast('Failed to request ride', 'error');
+      }
+    }
+
+    function checkForActiveRide() {
+      const activeRide = allData.find(d => 
+        d.type === 'ride' && 
+        d.passenger_id === currentUser.user_id && 
+        ['requested', 'accepted', 'in_progress'].includes(d.status)
+      );
+      
+      if (activeRide) {
+        currentRide = activeRide;
+        document.getElementById('ride-request-panel').classList.add('hidden');
+        document.getElementById('active-ride-panel').classList.remove('hidden');
+        updateActiveRideUI(activeRide);
+      }
+    }
+
+    function updateActiveRideUI(ride) {
+      document.getElementById('pickup-display').textContent = ride.pickup_address;
+      document.getElementById('dest-display').textContent = ride.destination_address;
+      document.getElementById('ride-fare-display').textContent = formatCurrency(ride.fare);
+      
+      updateRideStatus(ride.status);
+      
+      if (ride.driver_id) {
+        const driver = allData.find(d => d.user_id === ride.driver_id);
+        if (driver) {
+          document.getElementById('driver-info').classList.remove('hidden');
+          document.getElementById('driver-name-display').textContent = driver.name;
+          document.getElementById('driver-car-display').textContent = driver.car_type + ' • ' + driver.plate_number;
+          document.getElementById('driver-marker').classList.remove('hidden');
+        }
+      }
+      
+      document.getElementById('pickup-marker').classList.remove('hidden');
+      document.getElementById('dest-marker').classList.remove('hidden');
+      document.getElementById('route-line').classList.remove('hidden');
+    }
+
+    function updateRideStatus(status) {
+      const badge = document.getElementById('ride-status-badge');
+      const cancelBtn = document.getElementById('cancel-ride-btn');
+      
+      switch(status) {
+        case 'requested':
+          badge.textContent = 'Finding Driver';
+          badge.className = 'status-badge px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-sm font-medium';
+          cancelBtn.classList.remove('hidden');
+          break;
+        case 'accepted':
+          badge.textContent = 'Driver En Route';
+          badge.className = 'status-badge px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-sm font-medium';
+          cancelBtn.classList.add('hidden');
+          break;
+        case 'in_progress':
+          badge.textContent = 'Trip In Progress';
+          badge.className = 'status-badge px-3 py-1 bg-indigo-500/20 text-indigo-400 rounded-full text-sm font-medium';
+          cancelBtn.classList.add('hidden');
+          break;
+        case 'completed':
+          badge.textContent = 'Completed';
+          badge.className = 'status-badge px-3 py-1 bg-slate-500/20 text-slate-400 rounded-full text-sm font-medium';
+          cancelBtn.classList.add('hidden');
+          break;
+      }
+    }
+
+    async function simulateDriverAcceptance() {
+      const ride = allData.find(d => 
+        d.type === 'ride' && 
+        d.passenger_id === currentUser.user_id && 
+        d.status === 'requested'
+      );
+      
+      if (!ride) return;
+      
+      const driver = allData.find(d => d.type === 'user' && d.role === 'driver' && d.online_status && d.verification_status === 'approved');
+      
+      if (driver) {
+        const updatedRide = { ...ride, driver_id: driver.user_id, status: 'accepted' };
+        await window.dataSdk.update(updatedRide);
+        
+        showToast('Driver ' + driver.name + ' accepted your ride!');
+        updateActiveRideUI(updatedRide);
+      } else {
+        showToast('Searching for available drivers...', 'info');
+      }
+    }
+
+    async function cancelRide() {
+      const ride = allData.find(d => 
+        d.type === 'ride' && 
+        d.passenger_id === currentUser.user_id && 
+        d.status === 'requested'
+      );
+      
+      if (!ride) return;
+      
+      showLoading('Cancelling ride...');
+      
+      const result = await window.dataSdk.delete(ride);
+      hideLoading();
+      
+      if (result.isOk) {
+        document.getElementById('active-ride-panel').classList.add('hidden');
+        document.getElementById('ride-request-panel').classList.remove('hidden');
+        document.getElementById('pickup-input').value = '';
+        document.getElementById('dest-input').value = '';
+        document.getElementById('pickup-marker').classList.add('hidden');
+        document.getElementById('dest-marker').classList.add('hidden');
+        document.getElementById('route-line').classList.add('hidden');
+        document.getElementById('fare-estimate').classList.add('hidden');
+        document.getElementById('request-ride-btn').disabled = true;
+        
+        showToast('Ride cancelled');
+      } else {
+        showToast('Failed to cancel ride', 'error');
+      }
+    }
+
+    // ==================== DRIVER FUNCTIONS ====================
+    async function toggleOnline() {
+      if (!currentUser || currentUser.verification_status !== 'approved') return;
+      
+      isOnline = !isOnline;
+      
+      const indicator = document.getElementById('online-indicator');
+      const statusText = document.getElementById('online-status-text');
+      const toggleBtn = document.getElementById('online-toggle');
+      
+      if (isOnline) {
+        indicator.className = 'w-3 h-3 bg-emerald-500 rounded-full transition-all animate-pulse';
+        statusText.textContent = 'Online';
+        toggleBtn.textContent = 'Go Offline';
+        toggleBtn.className = 'px-6 py-2 bg-red-500 rounded-lg font-semibold transition-all';
+        
+        const updatedUser = { ...currentUser, online_status: true };
+        await window.dataSdk.update(updatedUser);
+        
+        showToast('You are now online!');
+        checkForRideRequests();
+      } else {
+        indicator.className = 'w-3 h-3 bg-slate-500 rounded-full transition-all';
+        statusText.textContent = 'Offline';
+        toggleBtn.textContent = 'Go Online';
+        toggleBtn.className = 'px-6 py-2 bg-emerald-500 rounded-lg font-semibold transition-all';
+        
+        const updatedUser = { ...currentUser, online_status: false };
+        await window.dataSdk.update(updatedUser);
+        
+        showToast('You are now offline');
+      }
+    }
+
+    function checkForRideRequests() {
+      if (!isOnline) return;
+      
+      const pendingRide = allData.find(d => 
+        d.type === 'ride' && 
+        d.status === 'requested' && 
+        !d.driver_id
+      );
+      
+      if (pendingRide) {
+        showRideRequest(pendingRide);
+      }
+    }
+
+    function showRideRequest(ride) {
+      pendingRideRequest = ride;
+      
+      const passenger = allData.find(d => d.user_id === ride.passenger_id);
+      
+      document.getElementById('request-passenger-name').textContent = passenger ? passenger.name : 'Passenger';
+      document.getElementById('request-fare').textContent = formatCurrency(ride.fare);
+      document.getElementById('request-pickup').textContent = ride.pickup_address;
+      document.getElementById('request-destination').textContent = ride.destination_address;
+      document.getElementById('request-distance').textContent = ride.distance + ' km';
+      
+      document.getElementById('driver-waiting-panel').classList.add('hidden');
+      document.getElementById('incoming-ride-panel').classList.remove('hidden');
+      
+      let timeLeft = 30;
+      const timerEl = document.getElementById('request-timer');
+      
+      if (requestTimer) clearInterval(requestTimer);
+      
+      requestTimer = setInterval(() => {
+        timeLeft--;
+        timerEl.textContent = 'Expires in ' + timeLeft + 's';
+        
+        if (timeLeft <= 0) {
+          clearInterval(requestTimer);
+          rejectRide();
+        }
+      }, 1000);
+      
+      lucide.createIcons();
+    }
+
+    async function acceptRide() {
+      if (!pendingRideRequest) return;
+      
+      if (requestTimer) clearInterval(requestTimer);
+      
+      showLoading('Accepting ride...');
+      
+      const updatedRide = { 
+        ...pendingRideRequest, 
+        driver_id: currentUser.user_id, 
+        status: 'accepted' 
+      };
+      
+      const result = await window.dataSdk.update(updatedRide);
+      hideLoading();
+      
+      if (result.isOk) {
+        currentRide = updatedRide;
+        
+        document.getElementById('incoming-ride-panel').classList.add('hidden');
+        document.getElementById('driver-trip-panel').classList.remove('hidden');
+        
+        updateDriverTripUI(updatedRide);
+        showToast('Ride accepted! Head to pickup location');
+      } else {
+        showToast('Failed to accept ride', 'error');
+        pendingRideRequest = null;
+        document.getElementById('incoming-ride-panel').classList.add('hidden');
+        document.getElementById('driver-waiting-panel').classList.remove('hidden');
+      }
+    }
+
+    function rejectRide() {
+      if (requestTimer) clearInterval(requestTimer);
+      
+      pendingRideRequest = null;
+      document.getElementById('incoming-ride-panel').classList.add('hidden');
+      document.getElementById('driver-waiting-panel').classList.remove('hidden');
+      
+      showToast('Ride declined');
+    }
+
+    function updateDriverTripUI(ride) {
+      const passenger = allData.find(d => d.user_id === ride.passenger_id);
+      
+      document.getElementById('trip-passenger-name').textContent = passenger ? passenger.name : 'Passenger';
+      document.getElementById('driver-trip-fare').textContent = formatCurrency(ride.fare);
+      document.getElementById('driver-trip-distance').textContent = ride.distance + ' km';
+      
+      if (ride.status === 'accepted') {
+        document.getElementById('driver-trip-status').textContent = 'En Route to Pickup';
+        document.getElementById('driver-trip-status').className = 'px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-sm font-medium status-badge';
+        document.getElementById('nav-instruction').textContent = 'Head to pickup';
+        document.getElementById('nav-address').textContent = ride.pickup_address;
+        document.getElementById('trip-action-btn').textContent = 'Arrived at Pickup';
+      } else if (ride.status === 'in_progress') {
+        document.getElementById('driver-trip-status').textContent = 'Trip In Progress';
+        document.getElementById('driver-trip-status').className = 'px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-sm font-medium status-badge';
+        document.getElementById('nav-instruction').textContent = 'Head to destination';
+        document.getElementById('nav-address').textContent = ride.destination_address;
+        document.getElementById('trip-action-btn').textContent = 'Complete Trip';
+      }
+      
+      lucide.createIcons();
+    }
+
+    async function updateTripStatus() {
+      if (!currentRide) return;
+      
+      showLoading('Updating status...');
+      
+      let newStatus;
+      if (currentRide.status === 'accepted') {
+        newStatus = 'in_progress';
+      } else if (currentRide.status === 'in_progress') {
+        newStatus = 'completed';
+      }
+      
+      const updatedRide = { 
+        ...currentRide, 
+        status: newStatus,
+        completed_at: newStatus === 'completed' ? new Date().toISOString() : ''
+      };
+      
+      const result = await window.dataSdk.update(updatedRide);
+      hideLoading();
+      
+      if (result.isOk) {
+        currentRide = updatedRide;
+        
+        if (newStatus === 'completed') {
+          document.getElementById('driver-trip-panel').classList.add('hidden');
+          document.getElementById('driver-waiting-panel').classList.remove('hidden');
+          currentRide = null;
+          showToast('Trip completed! Fare: ' + formatCurrency(updatedRide.fare));
+          updateDriverStats();
+        } else {
+          updateDriverTripUI(updatedRide);
+          showToast('Passenger picked up! Head to destination');
+        }
+      } else {
+        showToast('Failed to update status', 'error');
+      }
+    }
+
+    function updateDriverStats() {
+      if (!currentUser) return;
+      
+      const today = new Date().toDateString();
+      const todayRides = allData.filter(d => 
+        d.type === 'ride' && 
+        d.driver_id === currentUser.user_id && 
+        d.status === 'completed' &&
+        new Date(d.completed_at).toDateString() === today
+      );
+      
+      const earnings = todayRides.reduce((sum, r) => sum + (r.fare || 0), 0);
+      
+      document.getElementById('today-rides').textContent = todayRides.length;
+      document.getElementById('today-earnings').textContent = formatCurrency(earnings);
+    }
+
+    // ==================== HISTORY FUNCTIONS ====================
+    function showHistory() {
+      const historyList = document.getElementById('history-list');
+      
+      let rides;
+      if (currentUser.role === 'driver') {
+        rides = allData.filter(d => 
+          d.type === 'ride' && 
+          d.driver_id === currentUser.user_id &&
+          d.status === 'completed'
+        );
+      } else {
+        rides = allData.filter(d => 
+          d.type === 'ride' && 
+          d.passenger_id === currentUser.user_id &&
+          d.status === 'completed'
+        );
+      }
+      
+      if (rides.length === 0) {
+        historyList.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <i data-lucide="clock" class="w-12 h-12 mx-auto mb-4 opacity-50"></i>
+            <p>No ride history yet</p>
+          </div>
+        `;
+      } else {
+        historyList.innerHTML = rides.map(ride => {
+          const date = new Date(ride.completed_at);
+          const otherUser = currentUser.role === 'driver' 
+            ? allData.find(d => d.user_id === ride.passenger_id)
+            : allData.find(d => d.user_id === ride.driver_id);
+          
+          return `
+            <div class="bg-slate-800 rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 bg-emerald-500/20 rounded-full flex items-center justify-center">
+                    <i data-lucide="${currentUser.role === 'driver' ? 'user' : 'car'}" class="w-5 h-5 text-emerald-400"></i>
+                  </div>
+                  <div>
+                    <p class="font-semibold">${otherUser ? otherUser.name : 'Unknown'}</p>
+                    <p class="text-slate-400 text-sm">${date.toLocaleDateString()} at ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                  </div>
+                </div>
+                <p class="text-emerald-400 font-bold">${formatCurrency(ride.fare)}</p>
+              </div>
+              <div class="space-y-2 text-sm">
+                <div class="flex items-start gap-2">
+                  <div class="w-2 h-2 bg-emerald-500 rounded-full mt-1.5"></div>
+                  <p class="text-slate-300">${ride.pickup_address}</p>
+                </div>
+                <div class="flex items-start gap-2">
+                  <div class="w-2 h-2 bg-red-500 rounded-full mt-1.5"></div>
+                  <p class="text-slate-300">${ride.destination_address}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      document.getElementById('history-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeHistory() {
+      document.getElementById('history-modal').classList.add('hidden');
+    }
+
+    // ==================== DATA SYNC ====================
+    function updateUIFromData() {
+      if (currentUser) {
+        const updatedUser = allData.find(d => d.__backendId === currentUser.__backendId);
+        if (updatedUser) {
+          currentUser = updatedUser;
+        }
+        
+        if (currentRide) {
+          const updatedRide = allData.find(d => d.__backendId === currentRide.__backendId);
+          if (updatedRide) {
+            currentRide = updatedRide;
+            
+            if (currentUser.role === 'passenger' && !document.getElementById('active-ride-panel').classList.contains('hidden')) {
+              updateActiveRideUI(updatedRide);
+              
+              if (updatedRide.status === 'completed') {
+                showToast('Trip completed! Total: ' + formatCurrency(updatedRide.fare));
+                setTimeout(() => {
+                  document.getElementById('active-ride-panel').classList.add('hidden');
+                  document.getElementById('ride-request-panel').classList.remove('hidden');
+                  document.getElementById('pickup-input').value = '';
+                  document.getElementById('dest-input').value = '';
+                  document.getElementById('pickup-marker').classList.add('hidden');
+                  document.getElementById('dest-marker').classList.add('hidden');
+                  document.getElementById('driver-marker').classList.add('hidden');
+                  document.getElementById('route-line').classList.add('hidden');
+                  document.getElementById('fare-estimate').classList.add('hidden');
+                  document.getElementById('driver-info').classList.add('hidden');
+                  currentRide = null;
+                }, 2000);
+              }
+            }
+          }
+        }
+        
+        if (currentUser.role === 'driver' && isOnline && !currentRide && !pendingRideRequest) {
+          checkForRideRequests();
+        }
+      }
+      
+      if (isAdmin) {
+        updateAdminPanel();
+      }
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d96bdd3513ff1fa',t:'MTc3MzAyNDMwNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
